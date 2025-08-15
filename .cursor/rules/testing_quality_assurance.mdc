@@ -1,0 +1,170 @@
+description: Testing and QA standards covering unit/integration/system/performance tests, CI configuration, coverage, type checking, linting, and pre-commit hooks
+globs: "tests/**/*.{py,yaml,yml}"
+alwaysApply: false
+---
+
+# Testing Framework Integration
+
+## Testing Structure:
+
+```python
+import pytest
+from unittest.mock import Mock, patch
+import torch.testing as torch_test
+
+class TestRLTraining:
+    @pytest.fixture
+    def training_config(self):
+        return RLTrainingConfig(
+            model_name="test-model",
+            # ... other config
+        )
+    
+    def test_ppo_training_step(self, training_config):
+        # Spec-driven test implementation
+        pass
+```
+
+## Comprehensive Testing Requirements:
+
+1. **Unit Tests**: Test individual components and functions
+2. **Integration Tests**: Test component interactions and workflows
+3. **System Tests**: Test complete end-to-end workflows
+4. **Performance Tests**: Test performance benchmarks and optimizations
+5. **Compatibility Tests**: Test with different library versions and platforms
+
+## Test Coverage Standards:
+
+```python
+# tests/test_integration.py
+class TestEndToEndRLWorkflow:
+    def test_sft_to_rlhf_pipeline(self):
+        # Test complete workflow from SFT → Reward Model → PPO
+        pass
+    
+    def test_vllm_inference_integration(self):
+        # Test vLLM integration with trained models
+        pass
+```
+
+## Pre-commit Hooks Configuration:
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/psf/black
+    rev: 23.9.1
+    hooks:
+      - id: black
+  - repo: https://github.com/pycqa/isort
+    rev: 5.12.0
+    hooks:
+      - id: isort
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.6.1
+    hooks:
+      - id: mypy
+```
+
+## Code Quality Standards:
+
+1. **Type Hints**: Use type hints for all functions and classes
+2. **Docstrings**: Comprehensive docstrings with examples and references
+3. **Code Formatting**: Use Black for consistent code formatting
+4. **Import Sorting**: Use isort for organized imports
+5. **Static Type Checking**: Use mypy for type validation
+6. **Linting**: Use flake8 or pylint for code quality checks
+
+## Error Handling and Logging:
+
+```python
+class RLTrainingError(Exception):
+    """Base exception for RL training errors"""
+    pass
+
+class RewardModelError(RLTrainingError):
+    """Raised when reward model fails"""
+    pass
+
+def train_with_error_handling(config: RLTrainingConfig):
+    try:
+        trainer = PPOTrainer(config)
+        trainer.train()
+    except RewardModelError as e:
+        logger.error(f"Reward model failure: {e}")
+        # Implement fallback strategy
+    except Exception as e:
+        logger.critical(f"Unexpected training failure: {e}")
+        raise
+```
+
+## Performance Testing:
+
+```python
+class PerformanceTestSuite:
+    def test_training_speed(self):
+        """Test training performance against benchmarks"""
+        start_time = time.time()
+        # Run training
+        training_time = time.time() - start_time
+        assert training_time < expected_time, f"Training too slow: {training_time}s"
+    
+    def test_memory_usage(self):
+        """Test memory usage during training"""
+        # Monitor GPU memory usage
+        pass
+    
+    def test_inference_latency(self):
+        """Test inference latency with vLLM"""
+        # Test inference speed
+        pass
+```
+
+## Continuous Integration:
+
+```yaml
+# .github/workflows/ci.yml
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+      - name: Run tests
+        run: |
+          pytest tests/ --cov=src/ --cov-report=xml
+      - name: Run type checking
+        run: mypy src/
+      - name: Run linting
+        run: flake8 src/
+```
+
+## Quality Assurance Checklist:
+
+1. **Code Review**: All code must be reviewed before merging
+2. **Test Coverage**: Minimum 80% test coverage required
+3. **Documentation**: All public APIs must be documented
+4. **Performance**: Performance regression tests must pass
+5. **Security**: Security vulnerabilities must be addressed
+6. **Compatibility**: Must work with specified library versions
+7. **Error Handling**: Proper error handling and logging required
+8. **Type Safety**: Type hints and mypy validation required
+
+## Testing Best Practices:
+
+1. **Test-Driven Development**: Write tests before implementation
+2. **Mock External Dependencies**: Use mocks for external services
+3. **Test Data Management**: Use fixtures and factories for test data
+4. **Parallel Testing**: Run tests in parallel for faster feedback
+5. **Continuous Testing**: Run tests on every code change
+6. **Performance Regression**: Monitor for performance regressions
+7. **Integration Testing**: Test complete workflows regularly

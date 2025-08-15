@@ -1,0 +1,50 @@
+version: 1
+name: grpo_multi_modal_preprocessing
+description: Preprocessing and processor I/O spec for multi-image and video inputs.
+
+processor_input:
+  text:
+    type: list
+    items: string
+    description: Batch of plain-text prompts (after chat templating if needed).
+  messages:
+    type: list
+    items: messages
+    required: false
+    description: >-
+      Optional batch of chat-style prompts. When provided, the processor must
+      accept it and internally apply chat templates or message-to-text conversion.
+  images:
+    type: list
+    items: list  # per-sample list of images
+    required: false
+  videos:
+    type: list
+    items: list  # per-sample list of frames
+    required: false
+  options:
+    padding_side: left
+    add_special_tokens: false
+    image_insert_policy: prefix  # prefix|inline
+    inline_media_positions_key: media_positions
+
+processor_output:
+  input_ids: tensor[int]
+  attention_mask: tensor[int]
+  pixel_values: tensor[float]
+  visual_item_lengths: list[int]
+  visual_items_per_sample: list[int]
+  optional:
+    image_grid_thw: tensor[int]
+    pixel_attention_mask: tensor[int]
+    image_sizes: tensor[int]
+
+policies:
+  - name: unify_visual_items
+    description: >-
+      Treat each image or video frame as a single visual item. videos are flattened
+      to frames after sampling, which become part of visual items per sample.
+  - name: frame_sampling
+    description: Respect max_video_frames and video_frame_strategy from training spec.
+
+

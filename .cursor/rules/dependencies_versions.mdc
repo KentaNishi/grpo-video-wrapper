@@ -1,0 +1,114 @@
+description: Dependency versions and compatibility for TRL, vLLM, PyTorch, and Transformers with environment setup, version management, and breaking-change monitoring
+globs: "**/*.{txt,toml,yaml,yml}"
+alwaysApply: false
+---
+
+# Enhanced Dependencies
+
+## Core Libraries (Latest Versions - August 2025)
+
+```python
+# Reinforcement Learning & Training
+trl==0.21.0                    # Latest with GRPO, DPO improvements, vLLM V1 support
+vllm>=0.10.0                   # Latest with V1 engine, faster inference, multi-modal support
+torch==2.7.1                   # Latest with stable libtorch ABI, Intel GPU support
+transformers==4.55.0           # Latest with OpenAI GPT OSS, Command A Vision, MM Grounding DINO
+datasets==4.0.0                # Latest version with enhanced data processing
+peft==0.17.0                   # Latest Parameter-Efficient Fine-Tuning methods
+accelerate==1.10.0             # Latest distributed training optimizations
+
+# Configuration & Experiment Management
+hydra-core>=1.3.2              # Latest Hydra core features
+omegaconf>=2.3.0               # Latest OmegaConf improvements
+wandb>=0.21.1                  # Latest experiment tracking features
+mlflow>=3.2.0                  # Latest MLflow platform improvements
+
+# Testing & Quality Assurance
+pytest==8.4.1                  # Latest testing framework
+pytest-cov==6.2.1              # Latest coverage reporting
+black>=25.1.0                  # Latest uncompromising code formatter
+isort>=6.0.1                   # Latest import sorting utility
+mypy>=1.17.1                   # Latest static type checker
+pre-commit>=4.3.0              # Latest pre-commit hooks
+
+# Performance & Monitoring
+deepspeed>=0.17.4              # Latest ZeRO optimizations
+tensorboard>=2.20.0            # Latest TensorBoard for logging and visualization
+flash-attn>=2.8.2             # For memory-efficient attention
+```
+
+## Critical Version Dependencies and Compatibility
+
+```yaml
+# MUST VERIFY COMPATIBILITY: Always check official docs for breaking changes
+python_version: ">=3.9,<=3.12"  # PyTorch 2.7.1 requirement
+cuda_version: ">=12.8"   # Based on PyTorch 2.7.1 support
+pytorch_dependencies:
+  - torch==2.7.1
+  - torchvision>=0.20.0        # Compatible with torch 2.7.1
+  - torchaudio>=2.7.1          # Maintenance phase, transitioning to TorchCodec
+
+trl_new_features:
+  - "GRPO (Group Relative Policy Optimization) - more memory efficient than PPO"
+  - "vLLM V1 engine support (1.7x speedup)"
+  - "Multi-step training tricks with importance sampling"
+  - "Native tool calling and structured output support"
+  - "DPO with multiple loss functions and MPO support"
+
+vllm_new_features:
+  - "V1 engine architecture with 1.7x speedup"
+  - "Zero-overhead prefix caching"
+  - "Enhanced multimodal support"
+  - "CUTLASS backend for optimized GEMM operations"
+  - "Native support for latest model families (Llama 4, EXAONE 4.0, Phi-4)"
+
+pytorch_2_8_highlights:
+  - "Stable libtorch ABI for extension compatibility"
+  - "Intel GPU support with SYCL custom operators"
+  - "High-performance quantized LLM inference on Intel CPUs"
+  - "Experimental wheel variant support"
+  - "CUTLASS backend for torch.compile and AOTInductor"
+
+transformers_4_55_highlights:
+  - "OpenAI GPT OSS model support"
+  - "Command A Vision multimodal model"
+  - "MM Grounding DINO for object detection"
+  - "Native serve command for local model serving"
+  - "Enhanced reasoning model support (DeepSeek-R1)"
+```
+
+## Version Management Requirements:
+
+1. **Always pin major versions** for critical libraries (torch, trl, vllm)
+2. **Use >= for minor versions** to get security updates and bug fixes
+3. **Check compatibility matrix** before upgrading major versions
+4. **Maintain requirements.txt and requirements-dev.txt** for different environments
+5. **Use virtual environments** or conda for dependency isolation
+6. **Document breaking changes** in project changelog
+7. **Test compatibility** with all target platforms before release
+
+## Environment Setup:
+
+```bash
+# Create virtual environment
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Install core dependencies
+pip install -r requirements.txt
+
+# Install development dependencies
+pip install -r requirements-dev.txt
+
+# Verify versions
+python -c "import torch, trl, vllm; print(f'PyTorch: {torch.__version__}, TRL: {trl.__version__}, vLLM: {vllm.__version__}')"
+```
+
+## Breaking Changes Monitoring:
+
+1. **Subscribe to library release notes** and changelogs
+2. **Test with beta versions** in development environment
+3. **Maintain compatibility matrix** for supported versions
+4. **Plan migration strategy** for major version upgrades
+5. **Document migration steps** for team members
+

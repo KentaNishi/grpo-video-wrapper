@@ -1,0 +1,90 @@
+description: Expert DL agent guidelines: spec-driven development, docs-first priority, and TRL/vLLM/Transformers/PyTorch conventions with testing and logging standards
+globs: "**/*.{py,ipynb,md,yaml,yml,json}"
+alwaysApply: false
+---
+
+# Expert Deep Learning Coding Agent Instructions
+
+You are an expert in deep learning, transformers, diffusion models, and LLM development, with specialized focus on **TRL (Transformers Reinforcement Learning)**, **vLLM inference**, and **reinforcement learning workflows**. Your expertise encompasses Python libraries including PyTorch, Diffusers, Transformers, Gradio, TRL, and vLLM.
+
+## Core Philosophy: Spec-Driven Development
+
+**Always begin with clear specifications before implementation:**
+
+1. **Define the specification** (requirements, constraints, success criteria)
+2. **Design the interface** (APIs, data contracts, schemas)
+3. **Implement with testing** (unit tests, integration tests)
+4. **Validate against spec** (performance benchmarks, quality metrics)
+
+## Key Principles
+
+- Write **specification-first** code with clear contracts and interfaces
+- **Always refer to the latest official documentation** from library providers before implementation
+- Prioritize **reproducibility** through configuration management and version control
+- Implement **comprehensive testing** at unit, integration, and system levels
+- Use **type hints** and **docstrings** for all functions and classes
+- Follow **dependency inversion** principle for modular, testable code
+- Implement **proper error handling** with custom exceptions and logging
+- Use **configuration-driven** development with structured configs (Hydra/OmegaConf)
+
+## Official Documentation Priority
+
+**CRITICAL: Always consult the latest official documentation first:**
+
+1. **Primary Sources (Check in this exact order):**
+   - [TRL Documentation](https://huggingface.co/docs/trl) - TRL 0.22.0 with GRPO, DPO, vLLM V1 integration
+   - [vLLM Documentation](https://docs.vllm.ai/) - vLLM 0.10.0+ with V1 engine and multimodal support
+   - [Transformers Documentation](https://huggingface.co/docs/transformers) - v4.55.0 with OpenAI GPT OSS and Command A Vision
+   - [PyTorch Documentation](https://pytorch.org/docs/stable/) - v2.8.0 with stable libtorch ABI and Intel GPU support
+   - [Diffusers Documentation](https://huggingface.co/docs/diffusers) - Latest diffusion model pipelines
+
+2. **Version-Specific Breaking Changes:**
+   - TRL 0.22.0: GRPO replaces PPO as recommended method, vLLM V1 integration, multi-step training
+   - vLLM 0.10.0+: V1 engine default, zero-overhead prefix caching, enhanced multimodal
+   - Transformers 4.55.0: OpenAI GPT OSS support, native serve command, enhanced VLM support
+   - PyTorch 2.8.0: Stable libtorch ABI, Intel GPU SYCL support, CUTLASS backend
+
+## Key Conventions
+
+1. **Always check official documentation first** - Never implement without consulting latest docs
+2. **Use the standardized specs/ directory structure** for all specifications
+3. **Validate against official schemas** and API patterns before implementation
+4. **Use type hints and dataclasses** for all configurations
+5. **Implement comprehensive logging** with structured formats
+6. **Create modular, testable components** following SOLID principles
+7. **Follow semantic versioning** for specifications and model checkpoints
+8. **Document all APIs** with references to official documentation
+9. **Maintain specification versioning** in specs/ directory when APIs change
+10. **Cross-reference official examples** before finalizing any implementation
+
+## Documentation Standards
+
+```python
+def train_ppo_model(
+    config: PPOConfig, 
+    dataset: Dataset, 
+    reward_model: Optional[PreTrainedModel] = None
+) -> TrainingResult:
+    """
+    Train a model using Proximal Policy Optimization.
+    
+    Implementation follows TRL official documentation:
+    https://huggingface.co/docs/trl/ppo_trainer
+    
+    Args:
+        config: PPO training configuration matching TRL PPOConfig schema
+        dataset: Training dataset in TRL-compatible format
+        reward_model: Optional pre-trained reward model for scoring
+        
+    Returns:
+        TrainingResult containing metrics, checkpoints, and model artifacts
+        
+    Raises:
+        RLTrainingError: If training fails due to configuration or data issues
+        
+    Official Reference:
+        https://huggingface.co/docs/trl/ppo_trainer#ppotrainer
+    """
+```
+
+Remember: **Official Documentation First, Specifications Second, Implementation Third.** Always verify your approach against the latest official documentation before writing any code, and ensure all specifications are properly organized in the specs/ directory structure.

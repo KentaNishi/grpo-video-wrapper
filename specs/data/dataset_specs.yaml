@@ -1,0 +1,69 @@
+version: 1
+name: grpo_multi_modal_dataset
+description: >-
+  Dataset spec for GRPO multi-modal training supporting per-sample multiple images
+  and videos (as frame sequences). Processor must accept both plain text and
+  message-type prompts.
+
+sample_schema:
+  prompt:
+    one_of:
+      - type: string
+        description: Plain text prompt.
+      - type: messages
+        description: >-
+          Chat-style messages list. Each item is a dict with keys `role` and
+          `content`. `content` may be a string or a list of segments such as
+          {type: text|image|video, text?: str}.
+  images:
+    type: list
+    items: Image
+    required: false
+    description: Optional list of images for the sample (0..N). Use empty or omit when none.
+  videos:
+    type: list
+    items: VideoFrame
+    required: false
+    description: >-
+      Optional list of frames composing a video for the sample. Processor may
+      apply sampling down to max_video_frames.
+  media_positions:
+    type: object
+    required: false
+    description: >-
+      Optional positions to place media tokens in the prompt/messages. If absent,
+      Trainer/Processor will insert media tokens according to image_insert_policy.
+  metadata:
+    type: object
+    required: false
+    description: Arbitrary per-sample metadata.
+
+types:
+  Image:
+    description: >-
+      Framework-agnostic image object or URI. Implementations may support PIL.Image,
+      torch.Tensor (CHW), numpy arrays, or string file paths.
+  VideoFrame:
+    description: Same as Image; treated as an independent visual item.
+
+constraints:
+  - name: videos_or_images_optional
+    rule: images or videos may be omitted; both may be present simultaneously.
+  - name: visual_items_limit
+    rule: Total number of visual items per sample must be <= max_visual_items (from training spec).
+
+examples:
+  - name: plain_text_with_multi_images
+    sample:
+      prompt: "Describe differences between these images."
+      images: [img1, img2, img3]
+  - name: chat_with_video_frames
+    sample:
+      prompt:
+        - role: system
+          content: "You are a helpful assistant."
+        - role: user
+          content: "Summarize the video."
+      videos: [frame_000.png, frame_016.png, frame_032.png]
+
+

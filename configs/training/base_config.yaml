@@ -1,0 +1,12 @@
+defaults: []
+
+specs:
+  dataset: specs/data/dataset_specs.yaml
+  preprocessing: specs/data/preprocessing_specs.yaml
+  training: specs/models/training_specs.yaml
+
+training:
+  output_dir: outputs/grpo_multimodal
+  seed: 42
+
+

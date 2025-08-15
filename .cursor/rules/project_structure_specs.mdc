@@ -1,0 +1,127 @@
+description: Standardized specs directory structure and naming, schema-based loading/validation, and Hydra/OmegaConf configuration-driven workflows
+globs: "**/*.{yaml,yml,json,md}"
+alwaysApply: false
+---
+
+# Specification Directory Structure
+
+All specifications must be organized in a standardized directory structure:
+
+```
+project_root/
+├── specs/
+│   ├── models/
+│   │   ├── training_specs.yaml      # Model training configurations
+│   │   ├── inference_specs.yaml     # Inference engine configurations
+│   │   └── evaluation_specs.yaml    # Model evaluation criteria
+│   ├── data/
+│   │   ├── preprocessing_specs.yaml # Data processing requirements
+│   │   ├── dataset_specs.yaml       # Dataset format and validation
+│   │   └── augmentation_specs.yaml  # Data augmentation strategies
+│   ├── infrastructure/
+│   │   ├── deployment_specs.yaml    # Deployment requirements
+│   │   ├── scaling_specs.yaml       # Auto-scaling configurations
+│   │   └── monitoring_specs.yaml    # Monitoring and alerting specs
+│   ├── experiments/
+│   │   ├── rlhf_experiments.yaml    # RLHF training experiments
+│   │   ├── sft_experiments.yaml     # Supervised fine-tuning experiments
+│   │   └── evaluation_experiments.yaml # Evaluation protocols
+│   └── schemas/
+│       ├── config_schema.json       # Configuration validation schemas
+│       ├── api_schema.json          # API contract definitions
+│       └── data_schema.json         # Data format specifications
+├── configs/
+│   ├── training/                    # Hydra training configurations
+│   ├── inference/                   # Inference configurations
+│   └── experiments/                 # Experiment-specific configs
+└── docs/
+    ├── specifications/              # Human-readable spec documentation
+    ├── api/                        # API documentation
+    └── examples/                   # Implementation examples
+```
+
+## Specification File Naming Convention:
+
+- Use snake_case for all specification files
+- Include version numbers for breaking changes: `training_specs_v2.yaml`
+- Add environment suffixes when needed: `inference_specs_prod.yaml`
+- Use descriptive prefixes: `llama2_training_specs.yaml`
+
+## Specification Loading and Validation:
+
+```python
+from pathlib import Path
+import yaml
+from jsonschema import validate
+from typing import Dict, Any
+
+class SpecificationManager:
+    """Manages loading and validation of specifications from specs/ directory."""
+    
+    def __init__(self, specs_dir: Path = Path("specs")):
+        self.specs_dir = specs_dir
+        self.schemas_dir = specs_dir / "schemas"
+    
+    def load_spec(self, category: str, spec_name: str) -> Dict[str, Any]:
+        """
+        Load specification from specs/{category}/{spec_name}.yaml
+        
+        Args:
+            category: Subdirectory name (models, data, infrastructure, experiments)
+            spec_name: Specification file name without extension
+            
+        Returns:
+            Validated specification dictionary
+            
+        Example:
+            >>> manager = SpecificationManager()
+            >>> training_spec = manager.load_spec("models", "training_specs")
+            >>> inference_spec = manager.load_spec("models", "inference_specs")
+        """
+        spec_path = self.specs_dir / category / f"{spec_name}.yaml"
+        schema_path = self.schemas_dir / f"{category}_schema.json"
+        
+        if not spec_path.exists():
+            raise FileNotFoundError(f"Specification not found: {spec_path}")
+        
+        with open(spec_path, 'r') as f:
+            spec = yaml.safe_load(f)
+        
+        # Validate against schema if available
+        if schema_path.exists():
+            with open(schema_path, 'r') as f:
+                schema = json.load(f)
+            validate(spec, schema)
+        
+        return spec
+```
+
+## Configuration-Driven Architecture:
+
+```python
+@hydra.main(config_path="configs", config_name="base_config", version_base=None)
+def main(cfg: DictConfig) -> None:
+    # Load specifications from specs/ directory
+    spec_manager = SpecificationManager()
+    
+    # Load training specification
+    training_spec = spec_manager.load_spec("models", "training_specs")
+    
+    # Validate configuration against latest official requirements
+    config_validator = ConfigValidator(cfg, training_spec)
+    config_validator.validate_against_official_schema()
+    
+    # Initialize components based on config and official API patterns
+    trainer = create_trainer(cfg.training, training_spec)
+    evaluator = create_evaluator(cfg.evaluation, training_spec)
+```
+
+## Implementation Requirements:
+
+1. **Always create specs/ directory** before implementing any feature
+2. **Use standardized naming conventions** for all specification files
+3. **Implement specification validation** against JSON schemas
+4. **Maintain version control** for breaking changes in specifications
+5. **Document all specifications** with clear descriptions and examples
+6. **Use Hydra/OmegaConf** for configuration management
+7. **Follow the exact directory structure** as specified above

@@ -20,7 +20,7 @@ class DummyProcessor:
 
 
 def test_messages_input_supported():
-    from src.processing.multimodal_processor import MessagesCapableMultiModalProcessor
+    from processing.multimodal_processor import MessagesCapableMultiModalProcessor
 
     proc = MessagesCapableMultiModalProcessor(DummyProcessor(), config={})
     messages: List[List[Dict[str, Any]]] = [[{"role": "user", "content": "hi"}]]

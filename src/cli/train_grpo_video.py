@@ -6,11 +6,11 @@ from typing import Any, Dict, List
 
 from datasets import Dataset
 from transformers import AutoProcessor
-from src.processing.multimodal_processor import MessagesCapableMultiModalProcessor
+from processing.multimodal_processor import MessagesCapableMultiModalProcessor
 
-from src.specs.spec_manager import SpecificationManager
-from src.training.grpo_multimodal_trainer import MultiModalGRPOTrainer
-from src.data.video_r1_dataset import load_video_r1_dataset
+from specs.spec_manager import SpecificationManager
+from training.grpo_multimodal_trainer import MultiModalGRPOTrainer
+from data.video_r1_dataset import load_video_r1_dataset
 from trl.trl.trainer.grpo_config import GRPOConfig
 
 

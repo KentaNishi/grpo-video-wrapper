@@ -7,7 +7,7 @@ from datasets import Dataset
 
 import os
 import pytest
-from src.training.grpo_multimodal_trainer import MultiModalGRPOTrainer
+from training.grpo_multimodal_trainer import MultiModalGRPOTrainer
 from trl.trl.trainer.grpo_config import GRPOConfig
 
 

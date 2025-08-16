@@ -7,8 +7,8 @@ from transformers import GenerationConfig
 
 from trl.trl.trainer.grpo_trainer import GRPOTrainer
 from trl.trl.data_utils import maybe_apply_chat_template
-from src.processing.multimodal_processor import MessagesCapableMultiModalProcessor
-from src.training.consistency_metrics import logprob_consistency, visual_grad_consistency
+from processing.multimodal_processor import MessagesCapableMultiModalProcessor
+from training.consistency_metrics import logprob_consistency, visual_grad_consistency
 
 class MultiModalGRPOTrainer(GRPOTrainer):
     """

@@ -1,0 +1,28 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  pytorch:
+    image: hbengineer/trl-dev:latest
+    volumes:
+      - ./:/workspace  # ソースコードのマウント
+      - venv-data:/workspace/.venv  # 仮想環境専用ボリューム
+    working_dir: /workspace
+    # GPU設定
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all  # 全GPUを使用。特定数なら count: 2 など
+              capabilities: [gpu]
+    
+    # メモリとIPCの設定
+    ipc: host  # 大きな共有メモリプールを使用（PyTorchのDataLoaderで重要）
+    
+    # OOMキラー無効化（オプション）
+    tty: true
+    stdin_open: true
+
+volumes:
+  venv-data:  # 永続化される仮想環境ボリューム

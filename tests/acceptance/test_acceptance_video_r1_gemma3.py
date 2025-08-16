@@ -14,7 +14,7 @@ def test_gemma3_video_r1_training_smoke(monkeypatch):
     if os.environ.get("RUN_ACCEPTANCE") != "1":
         pytest.skip("Set RUN_ACCEPTANCE=1 to run acceptance smoke.")
 
-    from src.cli import train_grpo_video
+    from cli import train_grpo_video
 
     argv = [
         "prog",

@@ -25,6 +25,8 @@ RUN rm -rf /var/lib/apt/lists/* \
     tini \
     curl \
     cmake \
+    libaio1t64 \
+    libaio-dev \
     # Added for SSL certificate handling
     ca-certificates \
  && update-ca-certificates \

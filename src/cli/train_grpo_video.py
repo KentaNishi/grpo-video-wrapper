@@ -11,28 +11,28 @@ from processing.multimodal_processor import MessagesCapableMultiModalProcessor
 from specs.spec_manager import SpecificationManager
 from training.grpo_multimodal_trainer import MultiModalGRPOTrainer
 from data.video_r1_dataset import load_video_r1_dataset
-from trl.trl.trainer.grpo_config import GRPOConfig
+from trl.trainer.grpo_config import GRPOConfig
 
 
 def parse_args() -> argparse.Namespace:
-	p = argparse.ArgumentParser()
-	p.add_argument("--model", type=str, default="google/gemma-3-4b-it")
-	p.add_argument("--dataset_source", type=str, default="Video-R1/Video-R1-data", help="HF dataset repo or local path")
-	p.add_argument("--train_split", type=str, default="train")
-	p.add_argument("--eval_split", type=str, default="validation")
-	p.add_argument("--max_frames", type=int, default=8)
-	p.add_argument("--output_dir", type=str, default="outputs/grpo_multimodal")
-	p.add_argument("--specs_dir", type=str, default="specs")
-	p.add_argument("--per_device_train_batch_size", type=int, default=1)
-	p.add_argument("--per_device_eval_batch_size", type=int, default=1)
-	p.add_argument("--num_generations", type=int, default=2)
-	p.add_argument("--steps_per_generation", type=int, default=2)
-	p.add_argument("--gradient_accumulation_steps", type=int, default=1)
-	p.add_argument("--learning_rate", type=float, default=5e-6)
-	p.add_argument("--max_steps", type=int, default=10)
-	p.add_argument("--use_vllm", action="store_true", help="Enable vLLM (disables internal consistency metrics)")
-	p.add_argument("--dry-run", action="store_true", help="Resolve components but do not train")
-	return p.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("--model", type=str, default="google/gemma-3-4b-it")
+    p.add_argument("--dataset_source", type=str, default="Video-R1/Video-R1-data", help="HF dataset repo or local path")
+    p.add_argument("--train_split", type=str, default="train")
+    p.add_argument("--eval_split", type=str, default="validation")
+    p.add_argument("--max_frames", type=int, default=8)
+    p.add_argument("--output_dir", type=str, default="outputs/grpo_multimodal")
+    p.add_argument("--specs_dir", type=str, default="specs")
+    p.add_argument("--per_device_train_batch_size", type=int, default=1)
+    p.add_argument("--per_device_eval_batch_size", type=int, default=1)
+    p.add_argument("--num_generations", type=int, default=2)
+    p.add_argument("--steps_per_generation", type=int, default=2)
+    p.add_argument("--gradient_accumulation_steps", type=int, default=1)
+    p.add_argument("--learning_rate", type=float, default=5e-6)
+    p.add_argument("--max_steps", type=int, default=10)
+    p.add_argument("--use_vllm", action="store_true", help="Enable vLLM (disables internal consistency metrics)")
+    p.add_argument("--dry-run", action="store_true", help="Resolve components but do not train")
+    return p.parse_args()
 
 
 def parse_solution_letter(solution: str | None) -> str | None:
@@ -68,26 +68,26 @@ def main() -> None:
     spec = SpecificationManager(Path(args.specs_dir))
     training_spec = spec.load_spec("models", "training_specs")
 
-	grpo_args = GRPOConfig(
-		output_dir=args.output_dir,
-		per_device_train_batch_size=args.per_device_train_batch_size,
-		per_device_eval_batch_size=args.per_device_eval_batch_size,
-		gradient_accumulation_steps=args.gradient_accumulation_steps,
-		max_steps=args.max_steps,
-		learning_rate=args.learning_rate,
-		num_generations=args.num_generations,
-		steps_per_generation=args.steps_per_generation,
-		max_prompt_length=training_spec["grpo"]["max_prompt_length"],
-		max_completion_length=training_spec["grpo"]["max_completion_length"],
-		temperature=training_spec["grpo"]["temperature"],
-		top_p=training_spec["grpo"]["top_p"],
-		use_vllm=args.use_vllm,
-		log_completions=True,
-	)
+    grpo_args = GRPOConfig(
+        output_dir=args.output_dir,
+        per_device_train_batch_size=args.per_device_train_batch_size,
+        per_device_eval_batch_size=args.per_device_eval_batch_size,
+        gradient_accumulation_steps=args.gradient_accumulation_steps,
+        max_steps=args.max_steps,
+        learning_rate=args.learning_rate,
+        num_generations=args.num_generations,
+        steps_per_generation=args.steps_per_generation,
+        max_prompt_length=training_spec["grpo"]["max_prompt_length"],
+        max_completion_length=training_spec["grpo"]["max_completion_length"],
+        temperature=training_spec["grpo"]["temperature"],
+        top_p=training_spec["grpo"]["top_p"],
+        use_vllm=args.use_vllm,
+        log_completions=True,
+    )
 
     base_processor = AutoProcessor.from_pretrained(args.model)
     processing_class = MessagesCapableMultiModalProcessor(base_processor, config={})
-
+    print(type(processing_class))
     # Load datasets and normalize to {prompt, videos, metadata}
     train_ds = load_video_r1_dataset(
         source=args.dataset_source,

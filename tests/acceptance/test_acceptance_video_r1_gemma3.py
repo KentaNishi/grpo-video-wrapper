@@ -21,8 +21,9 @@ def test_gemma3_video_r1_training_smoke(monkeypatch):
         "--model",
         "google/gemma-3-4b-it",
         "--dataset_source",
-        "Video-R1",
-        "--dry-run",
+        "Video-R1/Video-R1-data",
+        "--train_split",
+        "train",
     ]
     monkeypatch.setattr(sys, "argv", argv)
     train_grpo_video.main()

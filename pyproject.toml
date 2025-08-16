@@ -29,6 +29,8 @@ dependencies = [
   "mlflow>=3.2.0",
   "flash-attn @ file:/workspace/flash_attn-2.8.2+cu128torch2.7-cp312-cp312-linux_x86_64.whl",
   "bitsandbytes>=0.47.0",
+  "torchcodec>=0.6.0",
+  "decord>=0.6.0",
 ]
 # download flash-attn prebuild binary from https://github.com/mjun0812/flash-attention-prebuild-wheels/releases
 [project.optional-dependencies]

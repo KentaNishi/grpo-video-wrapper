@@ -5,8 +5,8 @@ from typing import Any, Dict, List, Optional
 import torch
 from transformers import GenerationConfig
 
-from trl.trl.trainer.grpo_trainer import GRPOTrainer
-from trl.trl.data_utils import maybe_apply_chat_template
+from trl.trainer.grpo_trainer import GRPOTrainer
+from trl.data_utils import maybe_apply_chat_template
 from processing.multimodal_processor import MessagesCapableMultiModalProcessor
 from training.consistency_metrics import logprob_consistency, visual_grad_consistency
 
@@ -211,60 +211,60 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             else:
                 ref_per_token_logps = None
 
-		# completions and texts
-		completions_text = self.processing_class.batch_decode(completion_ids, skip_special_tokens=True)
-		if isinstance(prompts[0], list):
-			completions = []
-			for prompt, completion in zip(prompts, completions_text):
-				bootstrap = prompt.pop()["content"] if prompt[-1]["role"] == "assistant" else ""
-				completions.append([{"role": "assistant", "content": bootstrap + completion}])
-		else:
-			completions = completions_text
+        # completions and texts
+        completions_text = self.processing_class.batch_decode(completion_ids, skip_special_tokens=True)
+        if isinstance(prompts[0], list):
+            completions = []
+            for prompt, completion in zip(prompts, completions_text):
+                bootstrap = prompt.pop()["content"] if prompt[-1]["role"] == "assistant" else ""
+                completions.append([{"role": "assistant", "content": bootstrap + completion}])
+        else:
+            completions = completions_text
 
-		# --- Consistency metrics (video-text) ---
-		if (pixel_values is not None) and (not self.use_vllm):
-			full_input_ids = torch.cat([prompt_ids, completion_ids], dim=1)
+        # --- Consistency metrics (video-text) ---
+        if (pixel_values is not None) and (not self.use_vllm):
+            full_input_ids = torch.cat([prompt_ids, completion_ids], dim=1)
 
-			try:
-				lp_delta = logprob_consistency(
-					self.accelerator.unwrap_model(self.model_wrapped),
-					input_ids=full_input_ids,
-					attention_mask=attention_mask,
-					completion_mask=completion_mask,
-					pixel_values=pixel_values,
-					image_grid_thw=image_grid_thw,
-					pixel_attention_mask=pixel_attention_mask,
-					image_sizes=image_sizes,
-					logits_to_keep=logits_to_keep,
-					temperature=self.temperature,
-					batch_size=batch_size,
-				)
-				agg_lp_delta = self.accelerator.gather(lp_delta)
-				self._metrics[mode]["consistency/logprob_delta_mean"].append(torch.nanmean(agg_lp_delta).item())
-			except Exception:
-				self._metrics[mode]["consistency/logprob_delta_mean"].append(float("nan"))
+            try:
+                lp_delta = logprob_consistency(
+                    self.accelerator.unwrap_model(self.model_wrapped),
+                    input_ids=full_input_ids,
+                    attention_mask=attention_mask,
+                    completion_mask=completion_mask,
+                    pixel_values=pixel_values,
+                    image_grid_thw=image_grid_thw,
+                    pixel_attention_mask=pixel_attention_mask,
+                    image_sizes=image_sizes,
+                    logits_to_keep=logits_to_keep,
+                    temperature=self.temperature,
+                    batch_size=batch_size,
+                )
+                agg_lp_delta = self.accelerator.gather(lp_delta)
+                self._metrics[mode]["consistency/logprob_delta_mean"].append(torch.nanmean(agg_lp_delta).item())
+            except Exception:
+                self._metrics[mode]["consistency/logprob_delta_mean"].append(float("nan"))
 
-			try:
-				with torch.enable_grad():
-					vg_score = visual_grad_consistency(
-						self.accelerator.unwrap_model(self.model_wrapped),
-						input_ids=full_input_ids,
-						attention_mask=attention_mask,
-						completion_mask=completion_mask,
-						pixel_values=pixel_values,
-						image_grid_thw=image_grid_thw,
-						pixel_attention_mask=pixel_attention_mask,
-						image_sizes=image_sizes,
-						logits_to_keep=logits_to_keep,
-						temperature=self.temperature,
-					)
-				agg_vg = self.accelerator.gather(vg_score)
-				self._metrics[mode]["consistency/visual_grad_norm_log_mean"].append(torch.nanmean(agg_vg).item())
-			except Exception:
-				self._metrics[mode]["consistency/visual_grad_norm_log_mean"].append(float("nan"))
+            try:
+                with torch.enable_grad():
+                    vg_score = visual_grad_consistency(
+                        self.accelerator.unwrap_model(self.model_wrapped),
+                        input_ids=full_input_ids,
+                        attention_mask=attention_mask,
+                        completion_mask=completion_mask,
+                        pixel_values=pixel_values,
+                        image_grid_thw=image_grid_thw,
+                        pixel_attention_mask=pixel_attention_mask,
+                        image_sizes=image_sizes,
+                        logits_to_keep=logits_to_keep,
+                        temperature=self.temperature,
+                    )
+                agg_vg = self.accelerator.gather(vg_score)
+                self._metrics[mode]["consistency/visual_grad_norm_log_mean"].append(torch.nanmean(agg_vg).item())
+            except Exception:
+                self._metrics[mode]["consistency/visual_grad_norm_log_mean"].append(float("nan"))
 
-		rewards_per_func = self._calculate_rewards(inputs, original_prompts, completions, completion_ids_list)
-		rewards = (rewards_per_func * self.reward_weights.to(device).unsqueeze(0)).nansum(dim=1)
+        rewards_per_func = self._calculate_rewards(inputs, original_prompts, completions, completion_ids_list)
+        rewards = (rewards_per_func * self.reward_weights.to(device).unsqueeze(0)).nansum(dim=1)
 
         mean_grouped_rewards = rewards.view(-1, self.num_generations).mean(dim=1)
         std_grouped_rewards = rewards.view(-1, self.num_generations).std(dim=1)

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
+from itertools import islice
 
-from datasets import Dataset, load_dataset
+from datasets import Dataset, load_dataset, Video
 from PIL import Image
-
+import os
 
 @dataclass
 class MultiModalSample:
@@ -15,6 +16,11 @@ class MultiModalSample:
     media_positions: Optional[Dict[str, Any]] = None
     metadata: Optional[Dict[str, Any]] = None
 
+def keep_meta(ex):
+    path = ex["video"]["path"] if isinstance(ex.get("video"), dict) else None
+    ex = {k: v for k, v in ex.items() if k != "video"}
+    ex["video_path"] = path
+    return ex
 
 def _build_prompt_from_video_r1(record: Dict[str, Any], as_messages: bool = True) -> Any:
     question = record.get("problem") or ""
@@ -130,9 +136,32 @@ def load_video_r1_dataset(
     if source is None:
         # Default to official repo name provided by user
         source = "Video-R1/Video-R1-data"
+    ann = load_dataset("json", data_files="/workspace/Video-R1-COT-165k.json")["train"]
+    # 注釈のpathからファイル名だけ抽出
+    def ann_key(ex):
+        ex["video_key"] = os.path.basename(ex["path"])
+        return ex
 
+    ann = ann.map(ann_key)
+    ann_by_key = {ex["video_key"]: ex for ex in ann}
     try:
-        ds = load_dataset(source, split=split)
+        vid = load_dataset(source, split=split,streaming=True)
+        vid = vid.cast_column("video", Video(decode=False))  # 先に無効化しておく
+        def vid_key(ex):
+            fullpath = ex["video"]["path"]
+            # zip://.../xxx.mp4::hf://... → まず zip 内のファイル名だけ取る
+            fname = os.path.basename(fullpath.split("::")[0])
+            ex["video_key"] = fname
+            return ex
+        vid = vid.map(vid_key)
+        vid_sample = list(islice(vid, 10))  # 先頭10件だけ
+        joined = []
+        for v in vid_sample:
+            if v["video_key"] in ann_by_key:
+                j = {**v, **ann_by_key[v["video_key"]]}
+                joined.append(j)
+        ds = Dataset.from_list(joined)
+        print(ds[0])
     except Exception as e:
         raise RuntimeError(
             f"Failed to load dataset '{source}' split='{split}'. Provide a valid HF dataset name or local path. Original error: {e}"

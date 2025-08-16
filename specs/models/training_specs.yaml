@@ -4,9 +4,9 @@ description: Training configuration requirements for GRPO with multi-image/video
 
 grpo:
   num_generations: 4
-  max_prompt_length: 2048
+  max_prompt_length: 4096
   max_completion_length: 512
-  steps_per_generation: 4
+  steps_per_generation: 1
   importance_sampling_level: sequence  # token|sequence
   loss_type: grpo  # grpo|bnpo|dr_grpo
   beta: 0.02
@@ -14,9 +14,9 @@ grpo:
   top_p: 0.9
 
 visual:
-  max_video_frames: 16
-  video_frame_strategy: uniform  # uniform|fps|keyframe
-  max_visual_items: 32
+  max_video_frames: 8
+  video_frame_strategy: fps  # uniform|fps|keyframe
+  max_visual_items: 16
   image_insert_policy: prefix  # prefix|inline
   inline_media_positions_key: media_positions
 

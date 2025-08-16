@@ -8,7 +8,7 @@ from datasets import Dataset
 import os
 import pytest
 from training.grpo_multimodal_trainer import MultiModalGRPOTrainer
-from trl.trl.trainer.grpo_config import GRPOConfig
+from trl.trainer.grpo_config import GRPOConfig
 
 
 def build_tiny_dataset() -> Dataset:

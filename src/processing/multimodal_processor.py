@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 import torch
+from transformers import ProcessorMixin
 
 
 @dataclass
@@ -18,7 +19,7 @@ class ProcessorOutput:
     image_sizes: Optional[torch.Tensor] = None
 
 
-class MessagesCapableMultiModalProcessor:
+class MessagesCapableMultiModalProcessor(ProcessorMixin):
     """
     Adapter that wraps a transformers Processor/Tokenizer and exposes a messages-capable
     interface that accepts either text or messages along with lists of images and videos.
@@ -26,8 +27,9 @@ class MessagesCapableMultiModalProcessor:
     messages depending on model family.
     """
 
-    def __init__(self, processing_class: Any, config: Dict[str, Any]) -> None:
-        self.processing_class = processing_class
+    def __init__(self, processing_class: ProcessorMixin, config: Dict[str, Any]) -> None:
+        #super().__init__()
+        self._processing_class = processing_class
         self.config = config
 
     def _prepare_inputs(
@@ -59,8 +61,6 @@ class MessagesCapableMultiModalProcessor:
             dict(
                 return_tensors="pt",
                 padding=True,
-                padding_side="left",
-                add_special_tokens=False,
             )
         )
         call_kwargs.update(kwargs)
@@ -76,7 +76,7 @@ class MessagesCapableMultiModalProcessor:
         **kwargs: Any,
     ) -> ProcessorOutput:
         call_kwargs = self._prepare_inputs(text, messages, images, videos, **kwargs)
-        outputs = self.processing_class(**call_kwargs)
+        outputs = self._processing_class(**call_kwargs)
 
         # Expect the underlying processor to provide the unified keys per spec
         input_ids = outputs["input_ids"]
@@ -87,7 +87,9 @@ class MessagesCapableMultiModalProcessor:
         image_grid_thw = outputs.get("image_grid_thw")
         pixel_attention_mask = outputs.get("pixel_attention_mask")
         image_sizes = outputs.get("image_sizes")
-
+        print(f"visual_item_lengths: {visual_item_lengths}")
+        print(f"visual_items_per_sample: {visual_items_per_sample}")
+        print(f"image_grid_thw: {image_grid_thw}")
         return ProcessorOutput(
             input_ids=input_ids,
             attention_mask=attention_mask,
@@ -98,5 +100,9 @@ class MessagesCapableMultiModalProcessor:
             pixel_attention_mask=pixel_attention_mask,
             image_sizes=image_sizes,
         )
-
+        
+    # それ以外の属性アクセスは包んだオブジェクトへ委譲
+    def __getattr__(self, name):
+        # __getattr__ は見つからない属性だけに呼ばれる
+        return getattr(self._processing_class, name)
 

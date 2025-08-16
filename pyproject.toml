@@ -7,7 +7,7 @@ name = "trl-edit"
 version = "0.1.0"
 description = "TRL + vLLM reinforcement learning workflows"
 readme = "README.md"
-requires-python = ">=3.10,<=3.12"
+requires-python = ">=3.10,<=3.13"
 license = { text = "MIT" }
 authors = [
   { name = "Your Name" }
@@ -52,6 +52,20 @@ perf = [
   "tensorboard>=2.20.0",
 ]
 
+# 既存のインデックス定義（PyTorch / cu128）
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cu128", marker = "sys_platform == 'linux'" },
+]
+torchvision = [
+  { index = "pytorch-cu128", marker = "sys_platform == 'linux'" },
+]
+
 [tool.black]
 line-length = 100
 target-version = ["py39", "py310", "py311", "py312"]
@@ -63,6 +77,11 @@ line_length = 100
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
 testpaths = ["tests"]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests",
+    "acceptance: Acceptance tests",
+]
 
 [tool.mypy]
 python_version = "3.12"

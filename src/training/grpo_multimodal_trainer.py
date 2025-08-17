@@ -180,13 +180,6 @@ class MultiModalGRPOTrainer(GRPOTrainer):
         #proc_inputs["input_ids"] = proc_inputs["input_ids"].masked_fill(proc_inputs["input_ids"] == image_token_id, 0)
         proc_inputs = _move_to_device(proc_inputs, self.accelerator.device)
         input_ids = proc_inputs['input_ids']
-        num_image_tokens = (input_ids == image_token_id).sum().item()
-        # 期待値 = 総画像枚数 × tokens_per_image
-        tokens_per_image = getattr(self.processing_class.image_processor, "mm_tokens_per_image", 256)
-        total_images = proc_inputs["pixel_values"].shape[0]  # ここは 20 のはず（2 * 10）
-        expected = total_images * tokens_per_image
-
-            f"(n_images={total_images}, tpi={tokens_per_image})")
         prompt_mask = proc_inputs['attention_mask']
         token_type_ids = proc_inputs['token_type_ids']
         pixel_values = proc_inputs['pixel_values']

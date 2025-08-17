@@ -9,6 +9,55 @@ from trl.trainer.grpo_trainer import GRPOTrainer
 from trl.data_utils import maybe_apply_chat_template
 from processing.multimodal_processor import MessagesCapableMultiModalProcessor
 from training.consistency_metrics import logprob_consistency, visual_grad_consistency
+from debug.adapter_debugger import run_mm_adapter_with_debug,sanitize_images_batch
+import PIL
+from transformers.feature_extraction_utils import BatchFeature
+import torch.distributed as dist
+
+def _move_to_device(obj, device):
+    # 再帰的に Tensor を device へ。
+    if isinstance(obj, torch.Tensor):
+        return obj.to(device=device)
+    if isinstance(obj, dict):
+        return {k: _move_to_device(v, device) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        t = type(obj)
+        return t(_move_to_device(v, device) for v in obj)
+    return obj
+
+def _safe_gather_prompts(accel, data):
+    """
+    Returns a flat list of prompts on main process.
+    On non-main processes returns [].
+    Works whether accelerate exposes gather_object or not.
+    """
+    # 1) 新しい accelerate で gather_object があるならそれを使う
+    if hasattr(accel, "gather_object"):
+        gathered = accel.gather_object(data)
+        return gathered if getattr(accel, "is_main_process", True) else []
+
+    # 2) torch.distributed が使えるなら rank0 に集約
+    import torch.distributed as dist
+    if dist.is_available() and dist.is_initialized():
+        world_size = getattr(accel, "num_processes", dist.get_world_size())
+        rank = getattr(accel, "process_index", dist.get_rank())
+        dst = 0  # main process
+
+        if rank == dst:
+            recv_list = [None] * world_size
+            dist.gather_object(data, object_gather_list=recv_list, dst=dst)
+            flat = []
+            for x in recv_list:
+                if x:
+                    # 各プロセスは list[dict|str|...] を渡している想定
+                    flat.extend(x)
+            return flat
+        else:
+            dist.gather_object(data, dst=dst)
+            return []
+
+    # 3) 単一プロセス/分散未初期化
+    return data if getattr(accel, "is_main_process", True) else []
 
 class MultiModalGRPOTrainer(GRPOTrainer):
     """
@@ -19,6 +68,10 @@ class MultiModalGRPOTrainer(GRPOTrainer):
     - Falls back to parent implementation when no visual inputs are present.
     - vLLM/paged paths are not overridden; if visual inputs exist, uses regular generate path.
     """
+    def __init__(self, *args, data_collator=None, **kwargs):
+        super().__init__(*args, **kwargs)  # 親は data_collator を受けない
+        if data_collator is not None:
+            self.data_collator = data_collator
 
     def _generate_and_score_completions(  # type: ignore[override]
         self, inputs: List[Dict[str, Any]]
@@ -85,7 +138,8 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                 images_batch = [[] for _ in range(len(prompts))]
             for i, frames in enumerate(videos_batch):
                 if frames:
-                    images_batch[i].extend(frames)
+                    if isinstance(frames[0], PIL.Image.Image):
+                        images_batch[i].extend(frames)
 
         # Call messages-capable adapter with text + images (videos flattened above)
         mm_adapter = MessagesCapableMultiModalProcessor(self.processing_class, config={})
@@ -94,11 +148,20 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             images=images_batch,
             return_tensors="pt",
             padding=True,
-            padding_side="left",
-            add_special_tokens=False,
         )
-        if hasattr(proc_outputs, "__dict__"):
-            proc_inputs = {k: v for k, v in proc_outputs.__dict__.items() if v is not None}
+        # images_batch = sanitize_images_batch(images_batch, strict=True, log_prefix="GRPO SANITIZE")
+        # proc_outputs = run_mm_adapter_with_debug(
+        #         mm_adapter,
+        #         prompts_text=prompts_text,
+        #         images_batch=images_batch,
+        #         return_tensors="pt",
+        #         padding=True,
+        #         strict_align=False,  # 必要なら True に
+        # log_prefix="GRPO DEBUG"
+        # )
+        
+        if isinstance(proc_outputs, BatchFeature):
+            proc_inputs = {k: v for k, v in proc_outputs.data.items() if v is not None}
         else:
             proc_inputs = proc_outputs  # assume dict-like
 
@@ -108,18 +171,25 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             if isinstance(counts, list):
                 image_grid_thw = torch.tensor([[max(c, 0), 1, 1] for c in counts], dtype=torch.long)
                 proc_inputs["image_grid_thw"] = image_grid_thw
+        # ★ ここでまとめて CUDA へ
+        image_token_id = getattr(self.processing_class.tokenizer, "image_token_index", None)
+        if image_token_id is None:
+            image_token_id = self.processing_class.tokenizer.convert_tokens_to_ids(
+                getattr(self.processing_class.tokenizer, "image_token", "<image_soft_token>")
+            )
+        #proc_inputs["input_ids"] = proc_inputs["input_ids"].masked_fill(proc_inputs["input_ids"] == image_token_id, 0)
+        proc_inputs = _move_to_device(proc_inputs, self.accelerator.device)
+        input_ids = proc_inputs['input_ids']
+        num_image_tokens = (input_ids == image_token_id).sum().item()
+        # 期待値 = 総画像枚数 × tokens_per_image
+        tokens_per_image = getattr(self.processing_class.image_processor, "mm_tokens_per_image", 256)
+        total_images = proc_inputs["pixel_values"].shape[0]  # ここは 20 のはず（2 * 10）
+        expected = total_images * tokens_per_image
 
-        # Move tensors to device using parent helper
-        proc_inputs = super()._prepare_inputs(proc_inputs)
-
-        proc_inputs = super()._prepare_inputs(proc_inputs)
-        prompt_ids = proc_inputs["input_ids"]
-        prompt_mask = proc_inputs["attention_mask"]
-        pixel_values = proc_inputs.get("pixel_values")
-        image_grid_thw = proc_inputs.get("image_grid_thw")
-        pixel_attention_mask = proc_inputs.get("pixel_attention_mask")
-        image_sizes = proc_inputs.get("image_sizes")
-
+            f"(n_images={total_images}, tpi={tokens_per_image})")
+        prompt_mask = proc_inputs['attention_mask']
+        token_type_ids = proc_inputs['token_type_ids']
+        pixel_values = proc_inputs['pixel_values']
         # Standard generation (align with parent GenerationConfig) or vLLM
         if self.use_vllm:
             # Use parent's vLLM path by delegating to super after preparing inputs
@@ -129,14 +199,16 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             generation_config: GenerationConfig = self.generation_config
             with torch.no_grad():
                 unwrapped_model = self.accelerator.unwrap_model(self.model_wrapped)
+                unwrapped_model.generation_config = generation_config
                 prompt_completion_ids = unwrapped_model.generate(
-                    input_ids=prompt_ids,
+                    input_ids=input_ids,
                     attention_mask=prompt_mask,
-                    generation_config=generation_config,
-                    disable_compile=True,
+                    token_type_ids=token_type_ids,
+                    pixel_values=pixel_values,
                 )
+                
 
-        prompt_length = prompt_ids.size(1)
+        prompt_length = input_ids.size(1)
         prompt_ids = prompt_completion_ids[:, :prompt_length]
         completion_ids = prompt_completion_ids[:, prompt_length:]
 
@@ -157,7 +229,8 @@ class MultiModalGRPOTrainer(GRPOTrainer):
         if self.mask_truncated_completions:
             truncated_completions = ~is_eos.any(dim=1)
             completion_mask = completion_mask * (~truncated_completions).unsqueeze(1).int()
-
+            
+            
         attention_mask = torch.cat([prompt_mask, completion_mask], dim=1)
         logits_to_keep = completion_ids.size(1)
         batch_size = (
@@ -175,9 +248,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                     logits_to_keep,
                     batch_size,
                     pixel_values=pixel_values,
-                    image_grid_thw=image_grid_thw,
-                    pixel_attention_mask=pixel_attention_mask,
-                    image_sizes=image_sizes,
+                    image_grid_thw=proc_inputs["image_grid_thw"],
                 )
             else:
                 old_per_token_logps = None
@@ -191,9 +262,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                         logits_to_keep,
                         batch_size=batch_size,
                         pixel_values=pixel_values,
-                        image_grid_thw=image_grid_thw,
-                        pixel_attention_mask=pixel_attention_mask,
-                        image_sizes=image_sizes,
+                        image_grid_thw=proc_inputs["image_grid_thw"],
                     )
                 else:
                     with self.accelerator.unwrap_model(self.model).disable_adapter():
@@ -204,9 +273,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                             logits_to_keep,
                             batch_size=batch_size,
                             pixel_values=pixel_values,
-                            image_grid_thw=image_grid_thw,
-                            pixel_attention_mask=pixel_attention_mask,
-                            image_sizes=image_sizes,
+                            image_grid_thw=proc_inputs["image_grid_thw"],
                         )
             else:
                 ref_per_token_logps = None
@@ -232,9 +299,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                     attention_mask=attention_mask,
                     completion_mask=completion_mask,
                     pixel_values=pixel_values,
-                    image_grid_thw=image_grid_thw,
-                    pixel_attention_mask=pixel_attention_mask,
-                    image_sizes=image_sizes,
+                    image_grid_thw=proc_inputs["image_grid_thw"],
                     logits_to_keep=logits_to_keep,
                     temperature=self.temperature,
                     batch_size=batch_size,
@@ -252,9 +317,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                         attention_mask=attention_mask,
                         completion_mask=completion_mask,
                         pixel_values=pixel_values,
-                        image_grid_thw=image_grid_thw,
-                        pixel_attention_mask=pixel_attention_mask,
-                        image_sizes=image_sizes,
+                        image_grid_thw=proc_inputs["image_grid_thw"],
                         logits_to_keep=logits_to_keep,
                         temperature=self.temperature,
                     )
@@ -305,8 +368,8 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             self._metrics[mode][f"rewards/{reward_func_name}/mean"].append(mean_rewards)
         self._metrics[mode]["reward"].append(mean_grouped_rewards.mean().item())
 
-        self._logs["prompt"].extend(self.accelerator.gather_object(prompts))
-        self._logs["completion"].extend(self.accelerator.gather_object(completions_text))
+        self._logs["prompt"].extend(_safe_gather_prompts(self.accelerator, prompts))
+        self._logs["completion"].extend(_safe_gather_prompts(self.accelerator, completions_text))
         for i, name in enumerate(self.reward_func_names):
             self._logs["rewards"][name].extend(rewards_per_func[:, i].tolist())
         self._logs["advantages"].extend(all_process_advantages.tolist())
@@ -324,12 +387,9 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             output["ref_per_token_logps"] = ref_per_token_logps
         if pixel_values is not None:
             output["pixel_values"] = pixel_values
-        if image_grid_thw is not None:
-            output["image_grid_thw"] = image_grid_thw
-        if pixel_attention_mask is not None:
-            output["pixel_attention_mask"] = pixel_attention_mask
-        if image_sizes is not None:
-            output["image_sizes"] = image_sizes
+        if proc_inputs["image_grid_thw"] is not None:
+            output["image_grid_thw"] = proc_inputs["image_grid_thw"]
+
         return output
 
 

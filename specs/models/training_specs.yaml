@@ -21,7 +21,7 @@ visual:
   inline_media_positions_key: media_positions
 
 vllm:
-  mode: server  # server|colocate
+  mode: colocate  # server|colocate
   tensor_parallel_size: 1
   video_key: video  # key used in multi_modal_data for videos
   image_key: image

@@ -1,22 +1,9 @@
 from __future__ import annotations
-
-from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 from transformers import ProcessorMixin
-
-
-@dataclass
-class ProcessorOutput:
-    input_ids: torch.Tensor
-    attention_mask: torch.Tensor
-    pixel_values: Optional[torch.Tensor]
-    visual_item_lengths: Optional[List[int]]
-    visual_items_per_sample: Optional[List[int]]
-    image_grid_thw: Optional[torch.Tensor] = None
-    pixel_attention_mask: Optional[torch.Tensor] = None
-    image_sizes: Optional[torch.Tensor] = None
+from transformers.feature_extraction_utils import BatchFeature
 
 
 class MessagesCapableMultiModalProcessor(ProcessorMixin):
@@ -74,32 +61,23 @@ class MessagesCapableMultiModalProcessor(ProcessorMixin):
         images: Optional[List[List[Any]]] = None,
         videos: Optional[List[List[Any]]] = None,
         **kwargs: Any,
-    ) -> ProcessorOutput:
+    ) -> BatchFeature:
         call_kwargs = self._prepare_inputs(text, messages, images, videos, **kwargs)
         outputs = self._processing_class(**call_kwargs)
-
         # Expect the underlying processor to provide the unified keys per spec
-        input_ids = outputs["input_ids"]
-        attention_mask = outputs["attention_mask"]
-        pixel_values = outputs.get("pixel_values")
-        visual_item_lengths = outputs.get("visual_item_lengths")
-        visual_items_per_sample = outputs.get("visual_items_per_sample")
-        image_grid_thw = outputs.get("image_grid_thw")
-        pixel_attention_mask = outputs.get("pixel_attention_mask")
-        image_sizes = outputs.get("image_sizes")
-        print(f"visual_item_lengths: {visual_item_lengths}")
-        print(f"visual_items_per_sample: {visual_items_per_sample}")
-        print(f"image_grid_thw: {image_grid_thw}")
-        return ProcessorOutput(
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            pixel_values=pixel_values,
-            visual_item_lengths=visual_item_lengths,
-            visual_items_per_sample=visual_items_per_sample,
-            image_grid_thw=image_grid_thw,
-            pixel_attention_mask=pixel_attention_mask,
-            image_sizes=image_sizes,
+        visual_item_lengths = outputs.data.get("visual_item_lengths",[len(image_list) for image_list in images])
+        visual_items_per_sample = outputs.get("visual_items_per_sample",[len(image_list) for image_list in images])
+        image_grid_thw = outputs.get("image_grid_thw",[(len(image_list),1,1) for image_list in images])
+        outputs.update({
+            "visual_item_lengths":visual_item_lengths,
+            "visual_items_per_sample":visual_items_per_sample,
+            "image_grid_thw":image_grid_thw,
+        }
         )
+        outputs.convert_to_tensors("pt")
+        print(f"outputs: {list(outputs.keys())}")
+        return outputs
+        
         
     # それ以外の属性アクセスは包んだオブジェクトへ委譲
     def __getattr__(self, name):

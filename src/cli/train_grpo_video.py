@@ -12,7 +12,7 @@ from specs.spec_manager import SpecificationManager
 from training.grpo_multimodal_trainer import MultiModalGRPOTrainer
 from data.video_r1_dataset import load_video_r1_dataset
 from trl.trainer.grpo_config import GRPOConfig
-
+from data.collators import collate_for_grpo
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
@@ -92,17 +92,19 @@ def main() -> None:
     train_ds = load_video_r1_dataset(
         source=args.dataset_source,
         split=args.train_split,
-        as_messages=True,
+        as_messages=False,
         sample_video_frames=True,
         max_frames=args.max_frames,
+        tokenizer=base_processor.tokenizer,
     )
     try:
         eval_ds = load_video_r1_dataset(
             source=args.dataset_source,
             split=args.eval_split,
-            as_messages=True,
+            as_messages=False,
             sample_video_frames=True,
             max_frames=args.max_frames,
+            tokenizer=base_processor.tokenizer,
         )
     except Exception:
         eval_ds = None
@@ -120,6 +122,7 @@ def main() -> None:
         train_dataset=train_ds,
         eval_dataset=eval_ds,
         processing_class=processing_class,
+        data_collator=collate_for_grpo,
     )
     trainer.train()
 

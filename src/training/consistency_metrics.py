@@ -14,8 +14,7 @@ def logprob_consistency(
     *,
     pixel_values: Optional[torch.Tensor] = None,
     image_grid_thw: Optional[torch.Tensor] = None,
-    pixel_attention_mask: Optional[torch.Tensor] = None,
-    image_sizes: Optional[torch.Tensor] = None,
+    mm_token_type_ids: Optional[torch.Tensor] = None,
     logits_to_keep: int,
     temperature: float = 1.0,
     batch_size: Optional[int] = None,
@@ -47,13 +46,13 @@ def logprob_consistency(
                     model_inputs["pixel_values"] = pixel_values[start_px:end_px]
                 else:
                     model_inputs["pixel_values"] = pixel_values[s:e]
-                if pixel_attention_mask is not None:
+                if mm_token_type_ids is not None:
+                    # 通常mm_token_type_idsはVisualTokenの場合1になるので、その否定形とattention_maskの&を取ることによってattention_maskを無効化させる。
                     if disable_visual:
-                        model_inputs["pixel_attention_mask"] = torch.zeros_like(pixel_attention_mask[s:e])
+                        token_type_masks = mm_token_type_ids[s:e]
+                        model_inputs["attention_mask"] = model_inputs["attention_mask"] & ~token_type_masks
                     else:
-                        model_inputs["pixel_attention_mask"] = pixel_attention_mask[s:e]
-                if image_sizes is not None:
-                    model_inputs["image_sizes"] = image_sizes[s:e]
+                        pass
 
             logits = model(**model_inputs).logits  # (b, L, V)
             # next-token用に右シフト: 末尾は除外
@@ -92,8 +91,6 @@ def visual_grad_consistency(
     *,
     pixel_values: Optional[torch.Tensor],
     image_grid_thw: Optional[torch.Tensor],
-    pixel_attention_mask: Optional[torch.Tensor] = None,
-    image_sizes: Optional[torch.Tensor] = None,
     logits_to_keep: int,
     temperature: float = 1.0,
 ) -> torch.Tensor:
@@ -127,12 +124,7 @@ def visual_grad_consistency(
         for i, (s, e) in enumerate(zip(starts, ends)):
             # サブテンソルの範囲が連続かつサンプル順に並んでいる前提でまとめて渡す
             pass
-        model_inputs["image_grid_thw"] = image_grid_thw
         model_inputs["pixel_values"] = pixel_values_
-        if pixel_attention_mask is not None:
-            model_inputs["pixel_attention_mask"] = pixel_attention_mask
-        if image_sizes is not None:
-            model_inputs["image_sizes"] = image_sizes
         return model_inputs
 
     model_inputs = _pack_inputs()

@@ -148,6 +148,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             images=images_batch,
             return_tensors="pt",
             padding=True,
+            return_mm_token_type_ids=True,
         )
         # images_batch = sanitize_images_batch(images_batch, strict=True, log_prefix="GRPO SANITIZE")
         # proc_outputs = run_mm_adapter_with_debug(
@@ -178,11 +179,12 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                 getattr(self.processing_class.tokenizer, "image_token", "<image_soft_token>")
             )
         #proc_inputs["input_ids"] = proc_inputs["input_ids"].masked_fill(proc_inputs["input_ids"] == image_token_id, 0)
-        proc_inputs = _move_to_device(proc_inputs, self.accelerator.device)
+        proc_inputs = _move_to_device(proc_inputs, device)
         input_ids = proc_inputs['input_ids']
         prompt_mask = proc_inputs['attention_mask']
         token_type_ids = proc_inputs['token_type_ids']
         pixel_values = proc_inputs['pixel_values']
+        image_grid_thw = proc_inputs['image_grid_thw']
         # Standard generation (align with parent GenerationConfig) or vLLM
         if self.use_vllm:
             # Use parent's vLLM path by delegating to super after preparing inputs
@@ -241,7 +243,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                     logits_to_keep,
                     batch_size,
                     pixel_values=pixel_values,
-                    image_grid_thw=proc_inputs["image_grid_thw"],
+                    image_grid_thw=image_grid_thw,
                 )
             else:
                 old_per_token_logps = None
@@ -255,7 +257,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                         logits_to_keep,
                         batch_size=batch_size,
                         pixel_values=pixel_values,
-                        image_grid_thw=proc_inputs["image_grid_thw"],
+                        image_grid_thw=image_grid_thw,
                     )
                 else:
                     with self.accelerator.unwrap_model(self.model).disable_adapter():
@@ -266,7 +268,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                             logits_to_keep,
                             batch_size=batch_size,
                             pixel_values=pixel_values,
-                            image_grid_thw=proc_inputs["image_grid_thw"],
+                            image_grid_thw=image_grid_thw,
                         )
             else:
                 ref_per_token_logps = None
@@ -292,7 +294,8 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                     attention_mask=attention_mask,
                     completion_mask=completion_mask,
                     pixel_values=pixel_values,
-                    image_grid_thw=proc_inputs["image_grid_thw"],
+                    image_grid_thw=image_grid_thw,
+                    mm_token_type_ids=proc_inputs['mm_token_type_ids'],
                     logits_to_keep=logits_to_keep,
                     temperature=self.temperature,
                     batch_size=batch_size,
@@ -310,7 +313,7 @@ class MultiModalGRPOTrainer(GRPOTrainer):
                         attention_mask=attention_mask,
                         completion_mask=completion_mask,
                         pixel_values=pixel_values,
-                        image_grid_thw=proc_inputs["image_grid_thw"],
+                        image_grid_thw=image_grid_thw,
                         logits_to_keep=logits_to_keep,
                         temperature=self.temperature,
                     )
@@ -380,8 +383,8 @@ class MultiModalGRPOTrainer(GRPOTrainer):
             output["ref_per_token_logps"] = ref_per_token_logps
         if pixel_values is not None:
             output["pixel_values"] = pixel_values
-        if proc_inputs["image_grid_thw"] is not None:
-            output["image_grid_thw"] = proc_inputs["image_grid_thw"]
+        if image_grid_thw is not None:
+            output["image_grid_thw"] = image_grid_thw
 
         return output
 

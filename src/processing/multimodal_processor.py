@@ -71,6 +71,7 @@ class MessagesCapableMultiModalProcessor(ProcessorMixin):
         messages: Optional[List[List[Dict[str, Any]]]] = None,
         images: Optional[List[List[Any]]] = None,
         videos: Optional[List[List[Any]]] = None,
+        return_mm_token_type_ids: Optional[bool] = True,
         **kwargs: Any,
     ) -> ProcessorOutput:
         call_kwargs = self._prepare_inputs(text, messages, images, videos, **kwargs)
